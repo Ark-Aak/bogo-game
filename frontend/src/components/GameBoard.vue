@@ -158,6 +158,9 @@
           :message="minerMessage"
           :monitoring="activeMonitoring"
           :remaining-text="powRemainingText"
+          :mining="mining"
+          @stop="stopMiningManually"
+          @retry="startMining"
         />
       </section>
 
@@ -294,6 +297,15 @@ function resetPowPanel() {
   miningMonitor.value = {};
   mining.value = false;
   stopMiningWorkers();
+}
+
+function stopMiningManually() {
+  if (!mining.value && !powInfo.value) {
+    return;
+  }
+
+  resetPowPanel();
+  notifySuccess('已停止当前挖矿');
 }
 
 function persistSetting<T extends string | number>(key: string, value: T) {

@@ -22,6 +22,10 @@
       </div>
     </div>
     <p class="help pow-message">{{ message }}</p>
+    <div class="pow-actions">
+      <button v-if="mining" class="ghost" @click="$emit('stop')">停止挖矿</button>
+      <button v-else class="ghost" @click="$emit('retry')">重新开始</button>
+    </div>
     <div class="monitor-grid">
       <div class="monitor-card">
         <span class="pow-label">线程</span>
@@ -49,5 +53,11 @@ defineProps<{
   message: string;
   monitoring: PowMonitoringSnapshot;
   remainingText: string;
+  mining: boolean;
+}>();
+
+defineEmits<{
+  (event: 'stop'): void;
+  (event: 'retry'): void;
 }>();
 </script>
