@@ -149,7 +149,7 @@
             </div>
           </div>
           <p class="action-note">PoW 状态完成后会自动隐藏。你可以在这里控制网页端的挖矿节奏。</p>
-          <p class="action-note compact-note">积分规则：胜利 +100；逆序对每减少 2 个，+1 分（向上取整）。</p>
+          <p class="action-note compact-note">积分规则：胜利 +100；逆序对每减少 2 个 +1 分，每增加 2 个 -1 分（均向上取整）。积分低于 0 时冷却变为 10 倍，但仍可用 PoW 解除。</p>
         </section>
 
         <PowPanel
@@ -838,7 +838,11 @@ async function act(action: 'swap' | 'skip') {
       right: pair.value.right
     });
     lastAnimatedVersion = result.version;
-    const pointsMessage = result.pointsAwarded > 0 ? `，获得 ${result.pointsAwarded} 积分` : '';
+    const pointsMessage = result.pointsAwarded > 0
+      ? `，获得 ${result.pointsAwarded} 积分`
+      : result.pointsAwarded < 0
+        ? `，扣除 ${Math.abs(result.pointsAwarded)} 积分`
+        : '';
     notifySuccess(result.solved ? `恭喜，你率先完成了排序${pointsMessage}` : `操作成功，序列已更新到 v${result.version}${pointsMessage}`);
     await refreshAll();
   } catch (error) {

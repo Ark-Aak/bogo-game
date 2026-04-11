@@ -62,11 +62,12 @@ function isSorted(sequence: number[]): boolean {
 }
 
 function rewardPointsForDelta(delta: number): number {
-  if (delta >= 0) {
+  if (delta === 0) {
     return 0;
   }
 
-  return Math.ceil(Math.abs(delta) / 2);
+  const points = Math.ceil(Math.abs(delta) / 2);
+  return delta < 0 ? points : -points;
 }
 
 function nextRoundAtFromSolvedAt(solvedAt: string | null): string | null {
@@ -441,11 +442,42 @@ export async function submitDailyAction(input: {
     throw new AppError('当前序列状态丢失，请刷新后重试', 409);
   }
 
-  const cooldownUntil = new Date(Date.now() + config.baseCooldownSeconds * 1000).toISOString();
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
+    const userResult = await client.query(
+      `SELECT reward_points AS "rewardPoints"
+       FROM users
+       WHERE id = $1
+       FOR UPDATE`,
+      [input.userId]
+    );
+
+    const currentRewardPoints = Number(userResult.rows[0]?.rewardPoints ?? 0);
+    let totalPointsDelta = operationPoints;
+    let winnerBonus = 0;
+
+    if (solved) {
+      const winnerUpdate = await client.query(
+        `UPDATE game_rounds
+         SET winner_user_id = $2,
+             solved_at = NOW()
+         WHERE id = $1 AND winner_user_id IS NULL
+         RETURNING id`,
+        [roundId, input.userId]
+      );
+
+      if (winnerUpdate.rowCount) {
+        winnerBonus = 100;
+      }
+    }
+
+    totalPointsDelta += winnerBonus;
+    const nextRewardPoints = currentRewardPoints + totalPointsDelta;
+    const cooldownSeconds = config.baseCooldownSeconds * (nextRewardPoints < 0 ? 10 : 1);
+    const cooldownUntil = new Date(Date.now() + cooldownSeconds * 1000).toISOString();
+
     await client.query(
       `UPDATE daily_user_state
        SET free_action_used = TRUE,
@@ -469,78 +501,63 @@ export async function submitDailyAction(input: {
         input.right,
         beforeSequence,
         nextSequence,
-        operationPoints,
+        totalPointsDelta,
         input.expectedVersion,
         nextVersion
       ]
     );
 
-    if (operationPoints > 0) {
-      await client.query('UPDATE users SET reward_points = reward_points + $2 WHERE id = $1', [input.userId, operationPoints]);
-    }
-
-    if (solved) {
-      const winnerUpdate = await client.query(
-        `UPDATE game_rounds
-         SET winner_user_id = $2,
-             solved_at = NOW()
-         WHERE id = $1 AND winner_user_id IS NULL
-         RETURNING id`,
-        [roundId, input.userId]
-      );
-
-      if (winnerUpdate.rowCount) {
-        await client.query('UPDATE users SET reward_points = reward_points + 100 WHERE id = $1', [input.userId]);
-      }
+    if (totalPointsDelta !== 0) {
+      await client.query('UPDATE users SET reward_points = $2 WHERE id = $1', [input.userId, nextRewardPoints]);
     }
 
     await client.query('COMMIT');
+
+    const [leaderboard, recentOperations, roundStatus] = await Promise.all([
+      getLeaderboard(8),
+      getRecentOperations(roundId),
+      getRoundStatus(roundId)
+    ]);
+
+    const eventPayload: GameEventPayload & { roundStatus: RoundStatus } = {
+      type: 'round_state',
+      date,
+      roundId,
+      state: {
+        sequence: nextSequence,
+        version: nextVersion,
+        updatedAt: now,
+        winnerUserId: solved && winnerBonus > 0 ? input.userId : null,
+        solvedAt: solved && winnerBonus > 0 ? now : null,
+        roundNumber: state.roundNumber
+      },
+      transition: {
+        actionType: input.action,
+        indexA: input.left,
+        indexB: input.right,
+        actorUserId: input.userId
+      },
+      leaderboard,
+      recentOperations,
+      roundStatus
+    };
+
+    await broadcastGameEvent(eventPayload as GameEventPayload);
+
+    return {
+      sequence: nextSequence,
+      version: nextVersion,
+      solved,
+      cooldownUntil,
+      pointsAwarded: totalPointsDelta,
+      roundStatus
+    };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
-
-  const [leaderboard, recentOperations, roundStatus] = await Promise.all([
-    getLeaderboard(8),
-    getRecentOperations(roundId),
-    getRoundStatus(roundId)
-  ]);
-
-  const eventPayload: GameEventPayload & { roundStatus: RoundStatus } = {
-    type: 'round_state',
-    date,
-    roundId,
-    state: {
-      sequence: nextSequence,
-      version: nextVersion,
-      updatedAt: now,
-      winnerUserId: solved ? input.userId : null,
-      solvedAt: solved ? now : null,
-      roundNumber: state.roundNumber
-    },
-    transition: {
-      actionType: input.action,
-      indexA: input.left,
-      indexB: input.right,
-      actorUserId: input.userId
-    },
-    leaderboard,
-    recentOperations,
-    roundStatus
-  };
-
-  await broadcastGameEvent(eventPayload as GameEventPayload);
-
-  return {
-    sequence: nextSequence,
-    version: nextVersion,
-    solved,
-    cooldownUntil,
-    pointsAwarded: operationPoints,
-    roundStatus
-  };
 }
 
 export async function clearCooldown(userId: string, date = todayKey()) {

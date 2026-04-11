@@ -8,7 +8,7 @@
       <span class="panel-pill">{{ prizes.length }} 个奖品</span>
     </div>
 
-    <p class="help">规则：胜利可获得 100 积分；每次操作若让逆序对减少，每减少 2 个逆序对奖励 1 积分，向上取整。</p>
+    <p class="help">规则：胜利 +100；逆序对每减少 2 个 +1 分，每增加 2 个 -1 分（均向上取整）。积分低于 0 时冷却变为 10 倍，但仍可用 PoW 解除。</p>
 
     <div v-if="mode === 'shop'" class="panel-subtitle">兑换奖品</div>
     <div v-if="mode === 'admin'" class="panel-subtitle">管理奖品</div>
