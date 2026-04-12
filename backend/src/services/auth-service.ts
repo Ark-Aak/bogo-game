@@ -11,6 +11,7 @@ type OAuthProfile = {
   username: string;
   displayName: string;
   email: string | null;
+  emailVerified: boolean;
   avatarUrl: string | null;
 };
 
@@ -75,6 +76,21 @@ function normalizeUsername(raw: string | null): string {
   return normalized || 'player';
 }
 
+function firstBoolean(record: Record<string, unknown>, keys: string[]): boolean | null {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (normalized === 'true') return true;
+      if (normalized === 'false') return false;
+    }
+  }
+  return null;
+}
+
 async function generateUniqueUsername(base: string): Promise<string> {
   for (let index = 0; index < 12; index += 1) {
     const suffix = index === 0 ? '' : `-${crypto.randomBytes(3).toString('hex')}`;
@@ -102,6 +118,7 @@ function mapOAuthProfile(payload: Record<string, unknown>): OAuthProfile {
     username: normalizeUsername(preferredUsername),
     displayName: normalizeDisplayName(displayName ?? preferredUsername),
     email: firstString(payload, ['email']),
+    emailVerified: firstBoolean(payload, ['email_verified']) ?? false,
     avatarUrl: firstString(payload, ['picture', 'avatar_url', 'avatar'])
   };
 }
@@ -285,6 +302,11 @@ export async function handleOAuthCallback(params: {
   try {
     const accessToken = await exchangeCodeForAccessToken(params.code);
     const profile = await fetchOAuthUserinfo(accessToken);
+
+    if (!profile.email || !profile.emailVerified) {
+      throw new AppError('请先前往 https://www.cpoauth.com/profile 完成邮箱验证后再登录', 403);
+    }
+
     const user = await upsertOAuthUser(profile);
     const session = await createSession(user.id);
 
