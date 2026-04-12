@@ -46,7 +46,7 @@
 
 - 用户操作后进入冷却
 - 可向后端申请一个 PoW challenge：`seed + salt + difficulty + Argon2 参数`
-- 前端在 Web Worker 中使用 `argon2-browser` 后台挖矿，避免阻塞主线程
+- 前端在 Web Worker 中执行 PoW 计算，避免阻塞主线程
 - 找到满足前导零条件的 nonce 后提交给后端，由服务端再次用 `argon2` 验证
 - 当天第 N 次使用 PoW 时，难度按指数增加：
 
@@ -235,7 +235,7 @@ VITE_API_BASE=http://localhost:3000
 - Redis Lua 乐观锁脚本
 - Argon2id PoW challenge/verify
 - Vue 3 前端页面
-- Web Worker 挖矿
+- Web Worker PoW
 - SSE 实时同步
 - 排行榜与最近操作日志
 

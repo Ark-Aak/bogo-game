@@ -119,11 +119,11 @@
           <div class="action-grid">
             <button @click="act('swap')" :disabled="actionDisabled">交换</button>
             <button class="ghost" @click="act('skip')" :disabled="actionDisabled">跳过</button>
-            <button class="secondary-btn" @click="startMining" :disabled="mining">{{ mining ? '挖矿中...' : 'PoW 解除冷却' }}</button>
+            <button class="secondary-btn" @click="startMining" :disabled="mining">{{ mining ? 'PoW 进行中...' : 'PoW 解除冷却' }}</button>
           </div>
           <div class="settings-strip">
             <label class="setting-item">
-              <span class="brief-label">挖矿节奏</span>
+              <span class="brief-label">PoW 节奏</span>
               <AppSelect v-model="miningPresetKey" :options="miningPresetOptions as unknown as Array<{ label: string; value: string | number }>" />
             </label>
             <label class="setting-item">
@@ -148,7 +148,7 @@
               <span class="setting-value">难度 = 前导零数量；线程越多，占用越高</span>
             </div>
           </div>
-          <p class="action-note">PoW 状态完成后会自动隐藏。你可以在这里控制网页端的挖矿节奏。</p>
+          <p class="action-note">PoW 状态完成后会自动隐藏。你可以在这里控制网页端的 PoW 节奏。</p>
           <p class="action-note compact-note">积分规则：胜利 +100；逆序对每减少 2 个 +1 分，每增加 2 个 -1 分（均向上取整）。积分低于 0 时冷却变为 10 倍，但仍可用 PoW 解除。</p>
         </section>
 
@@ -239,7 +239,7 @@ const powStats = ref<PowStats | null>(null);
 const prizes = ref<Prize[]>([]);
 const redemptions = ref<PrizeRedemption[]>([]);
 const publicMeta = ref<PublicMeta | null>(null);
-const minerMessage = ref('尚未开始挖矿');
+const minerMessage = ref('尚未开始 PoW');
 const nowMs = ref(Date.now());
 const miningPresetKey = ref<'max' | 'balanced' | 'quiet'>('balanced');
 const miningThreadCount = ref(2);
@@ -293,7 +293,7 @@ function errorMessageOf(error: unknown, fallback = '操作失败') {
 function resetPowPanel() {
   powInfo.value = null;
   powStats.value = null;
-  minerMessage.value = '尚未开始挖矿';
+  minerMessage.value = '尚未开始 PoW';
   miningMonitor.value = {};
   mining.value = false;
   stopMiningWorkers();
@@ -305,7 +305,7 @@ function stopMiningManually() {
   }
 
   resetPowPanel();
-  notifySuccess('已停止当前挖矿');
+  notifySuccess('已停止当前 PoW');
 }
 
 function persistSetting<T extends string | number>(key: string, value: T) {
@@ -480,11 +480,11 @@ function bindWorker(worker: Worker) {
         notifyError(
           next < previous
             ? `WebAssembly 内存不足，已自动从 ${previous} 线程降到 ${next} 线程，请重试`
-            : 'WebAssembly 内存不足，已停止挖矿。请稍后再试'
+            : 'WebAssembly 内存不足，已停止当前 PoW。请稍后再试'
         );
         return;
       }
-      notifyError(event.data.message ?? '挖矿失败');
+      notifyError(event.data.message ?? 'PoW 失败');
     }
   };
 
