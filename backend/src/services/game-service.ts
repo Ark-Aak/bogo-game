@@ -35,8 +35,8 @@ function todayKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
-function getRoundRedisKey(date: string, roundNumber: number): string {
-  return `game:round:${date}:${roundNumber}`;
+function getRoundRedisKey(roundNumber: number): string {
+  return `game:round:${roundNumber}`;
 }
 
 function shuffleOneToTen(): number[] {
@@ -89,7 +89,7 @@ function parseSequenceState(raw: Record<string, string>): SequenceState {
   };
 }
 
-async function getLatestRound(date: string): Promise<RoundRecord | null> {
+async function getLatestRound(): Promise<RoundRecord | null> {
   const result = await pool.query(
     `SELECT id,
             round_number AS "roundNumber",
@@ -98,16 +98,14 @@ async function getLatestRound(date: string): Promise<RoundRecord | null> {
             solved_at AS "solvedAt",
             created_at AS "createdAt"
      FROM game_rounds
-     WHERE round_date = $1
-     ORDER BY round_number DESC
-     LIMIT 1`,
-    [date]
+     ORDER BY created_at DESC, round_number DESC
+     LIMIT 1`
   );
 
   return (result.rows[0] as RoundRecord | undefined) ?? null;
 }
 
-async function loadRoundStateFromDb(round: RoundRecord, date: string): Promise<{ roundId: string; state: SequenceState }> {
+async function loadRoundStateFromDb(round: RoundRecord): Promise<{ roundId: string; state: SequenceState }> {
   const operationResult = await pool.query(
     `SELECT after_sequence AS "afterSequence",
             resulting_version AS "resultingVersion",
@@ -137,7 +135,7 @@ async function loadRoundStateFromDb(round: RoundRecord, date: string): Promise<{
         roundNumber: round.roundNumber
       };
 
-  await redis.hset(getRoundRedisKey(date, round.roundNumber), {
+  await redis.hset(getRoundRedisKey(round.roundNumber), {
     sequence: JSON.stringify(state.sequence),
     version: String(state.version),
     updatedAt: state.updatedAt,
@@ -149,8 +147,9 @@ async function loadRoundStateFromDb(round: RoundRecord, date: string): Promise<{
   return { roundId: round.id, state };
 }
 
-async function createRound(date: string, roundNumber: number): Promise<{ roundId: string; state: SequenceState }> {
+async function createRound(roundNumber: number): Promise<{ roundId: string; state: SequenceState }> {
   const initialSequence = shuffleOneToTen();
+  const roundDate = todayKey();
   const inserted = await pool.query(
     `INSERT INTO game_rounds (round_date, round_number, initial_sequence)
      VALUES ($1, $2, $3)
@@ -161,7 +160,7 @@ async function createRound(date: string, roundNumber: number): Promise<{ roundId
                winner_user_id AS "winnerUserId",
                solved_at AS "solvedAt",
                created_at AS "createdAt"`,
-    [date, roundNumber, initialSequence]
+    [roundDate, roundNumber, initialSequence]
   );
 
   const row = inserted.rows[0] as RoundRecord;
@@ -174,7 +173,7 @@ async function createRound(date: string, roundNumber: number): Promise<{ roundId
     roundNumber: row.roundNumber
   };
 
-  await redis.hset(getRoundRedisKey(date, row.roundNumber), {
+  await redis.hset(getRoundRedisKey(row.roundNumber), {
     sequence: JSON.stringify(state.sequence),
     version: String(state.version),
     updatedAt: state.updatedAt,
@@ -187,18 +186,18 @@ async function createRound(date: string, roundNumber: number): Promise<{ roundId
 }
 
 export async function ensureTodayRound(date = todayKey()): Promise<{ roundId: string; state: SequenceState }> {
-  const latestRound = await getLatestRound(date);
+  const latestRound = await getLatestRound();
 
   if (!latestRound) {
-    return createRound(date, 1);
+    return createRound(1);
   }
 
   const nextRoundAt = nextRoundAtFromSolvedAt(latestRound.solvedAt);
   if (nextRoundAt && new Date(nextRoundAt).getTime() <= Date.now()) {
-    return createRound(date, latestRound.roundNumber + 1);
+    return createRound(latestRound.roundNumber + 1);
   }
 
-  const redisState = await redis.hgetall(getRoundRedisKey(date, latestRound.roundNumber));
+  const redisState = await redis.hgetall(getRoundRedisKey(latestRound.roundNumber));
   if (redisState.sequence) {
     return {
       roundId: latestRound.id,
@@ -206,7 +205,7 @@ export async function ensureTodayRound(date = todayKey()): Promise<{ roundId: st
     };
   }
 
-  return loadRoundStateFromDb(latestRound, date);
+  return loadRoundStateFromDb(latestRound);
 }
 
 export async function ensureDailyUserState(userId: string, date = todayKey()): Promise<DailyUserState> {
@@ -425,7 +424,7 @@ export async function submitDailyAction(input: {
   const redisReply = await redis.eval(
     sequenceUpdateLua,
     1,
-    getRoundRedisKey(date, state.roundNumber),
+    getRoundRedisKey(state.roundNumber),
     String(input.expectedVersion),
     JSON.stringify(nextSequence),
     String(nextVersion),
