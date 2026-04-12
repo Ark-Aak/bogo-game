@@ -22,11 +22,6 @@
       </div>
     </div>
     <p class="help pow-message">{{ message }}</p>
-    <div class="pow-actions">
-      <button v-if="mining" class="ghost" @click="$emit('stop')">停止 PoW</button>
-      <button v-else class="ghost" @click="$emit('retry')">重新开始</button>
-      <button class="ghost" :disabled="!canResetDifficulty" @click="$emit('reset-difficulty')">{{ resetLabel }}</button>
-    </div>
     <p class="help">{{ resetHint }}</p>
     <div class="monitor-grid">
       <div class="monitor-card">
