@@ -627,6 +627,14 @@ h2 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.pow-reset-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
 .settings-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -121,6 +121,10 @@
             <button class="ghost" @click="act('skip')" :disabled="actionDisabled">跳过</button>
             <button class="secondary-btn" @click="startMining" :disabled="mining">{{ mining ? 'PoW 进行中...' : 'PoW 解除冷却' }}</button>
           </div>
+          <div class="pow-reset-row">
+            <button class="ghost" :disabled="!canResetPowDifficulty" @click="handleResetPowDifficulty">{{ resetPowDifficultyLabel }}</button>
+            <span class="help">{{ resetPowDifficultyHint }}</span>
+          </div>
           <div class="settings-strip">
             <label class="setting-item">
               <span class="brief-label">PoW 节奏</span>
@@ -159,10 +163,8 @@
           :monitoring="activeMonitoring"
           :remaining-text="powRemainingText"
           :mining="mining"
-          :reward-points="currentUser.rewardPoints"
           @stop="stopMiningManually"
           @retry="startMining"
-          @reset-difficulty="handleResetPowDifficulty"
         />
       </section>
 
@@ -196,7 +198,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
 import { useToast } from 'vue-toastification';
 import ActivityList from './ActivityList.vue';
@@ -672,6 +674,12 @@ onBeforeUnmount(() => {
   clearSwapAnimation();
 });
 
+watch(nowMs, () => {
+  if (powInfo.value && new Date(powInfo.value.expiresAt).getTime() <= nowMs.value) {
+    resetPowPanel();
+  }
+});
+
 const pair = computed(() => ({
   left: state.value?.userState.freePairLeft ?? -1,
   right: state.value?.userState.freePairRight ?? -1
@@ -693,6 +701,29 @@ const cooldownText = computed(() => {
 const nextPowDifficulty = computed(() => {
   const count = state.value?.userState.powUsageCount ?? 0;
   return computeDisplayedDifficulty(count);
+});
+
+const resetPowDifficultyCost = computed(() => Math.max(0, (nextPowDifficulty.value - 1) * 2));
+
+const canResetPowDifficulty = computed(() => Boolean(currentUser.value && nextPowDifficulty.value > 1 && currentUser.value.rewardPoints >= resetPowDifficultyCost.value));
+
+const resetPowDifficultyLabel = computed(() => {
+  if (nextPowDifficulty.value <= 1) return '难度已是 1';
+  return `${resetPowDifficultyCost.value} 积分重置难度`;
+});
+
+const resetPowDifficultyHint = computed(() => {
+  if (!currentUser.value) return '';
+  if (nextPowDifficulty.value <= 1) return '当前难度已经是 1，不能继续重置。';
+  return currentUser.value.rewardPoints >= resetPowDifficultyCost.value
+    ? `当前积分 ${currentUser.value.rewardPoints}，足够重置到难度 1。`
+    : `当前积分 ${currentUser.value.rewardPoints}，还需要 ${resetPowDifficultyCost.value - currentUser.value.rewardPoints} 积分。`;
+});
+
+watch(cooldownActive, (active) => {
+  if (!active && powInfo.value) {
+    resetPowPanel();
+  }
 });
 
 const connectionStatusLabel = computed(() => {
