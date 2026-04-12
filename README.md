@@ -48,10 +48,10 @@
 - 可向后端申请一个 PoW challenge：`seed + salt + difficulty + Argon2 参数`
 - 前端在 Web Worker 中执行 PoW 计算，避免阻塞主线程
 - 找到满足前导零条件的 nonce 后提交给后端，由服务端再次用 `argon2` 验证
-- 当天第 N 次使用 PoW 时，难度按指数增加：
+- 当天第 N 次使用 PoW 时，难度每两次增加 1：
 
 ```text
-difficulty = baseDifficulty + (2^N - 1)
+difficulty = baseDifficulty + floor(N / 2)
 ```
 
 ### 3. 实时同步

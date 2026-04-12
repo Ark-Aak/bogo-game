@@ -95,7 +95,7 @@
               </strong>
             </article>
           </div>
-          <p class="action-note compact-note">难度 = 需要满足的十六进制前导零数量；每次使用 PoW 后难度 +1。</p>
+          <p class="action-note compact-note">难度 = 需要满足的十六进制前导零数量；每两次使用 PoW，难度 +1。</p>
           <p v-if="state?.roundStatus.winnerDisplayName && state?.roundStatus.nextRoundAt" class="action-note compact-note">
             本轮胜者：{{ state.roundStatus.winnerDisplayName }}；累计操作 {{ state.roundStatus.operationCount }} 次；新序列将在 {{ nextRoundCountdown }} 后刷新。
           </p>
@@ -149,7 +149,7 @@
             </label>
             <div class="setting-item static">
               <span class="brief-label">说明</span>
-              <span class="setting-value">难度 = 前导零数量；线程越多，占用越高</span>
+              <span class="setting-value">难度 = 前导零数量；每两次 PoW，难度 +1；线程越多，占用越高</span>
             </div>
           </div>
           <p class="action-note">PoW 状态完成后会自动隐藏。你可以在这里控制网页端的 PoW 节奏。</p>
