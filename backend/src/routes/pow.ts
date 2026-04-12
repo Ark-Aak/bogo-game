@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createPowChallenge, verifyPowChallenge } from '../services/pow-service.js';
+import { createPowChallenge, resetPowDifficulty, verifyPowChallenge } from '../services/pow-service.js';
 import { requireSessionUser } from '../services/auth-service.js';
 
 export async function powRoutes(app: FastifyInstance) {
@@ -18,5 +18,10 @@ export async function powRoutes(app: FastifyInstance) {
     const user = await requireSessionUser(request);
 
     return verifyPowChallenge({ ...body, userId: user.id });
+  });
+
+  app.post('/api/pow/reset-difficulty', async (request) => {
+    const user = await requireSessionUser(request);
+    return resetPowDifficulty(user.id);
   });
 }

@@ -130,3 +130,53 @@ export async function verifyPowChallenge(input: {
     difficulty: challenge.difficulty
   };
 }
+
+export async function resetPowDifficulty(userId: string) {
+  const state = await ensureDailyUserState(userId);
+  const currentDifficulty = computePowDifficulty(state.powUsageCount);
+
+  if (currentDifficulty <= 1) {
+    throw new AppError('当前难度已经是 1，无法重置', 409);
+  }
+
+  const rewardPointsCost = (currentDifficulty - 1) * 2;
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    const userResult = await client.query(
+      `SELECT reward_points AS "rewardPoints"
+       FROM users
+       WHERE id = $1
+       FOR UPDATE`,
+      [userId]
+    );
+
+    const rewardPoints = Number(userResult.rows[0]?.rewardPoints ?? 0);
+    if (rewardPoints < rewardPointsCost) {
+      throw new AppError(`积分不足 ${rewardPointsCost}，无法重置 PoW 难度`, 409);
+    }
+
+    await client.query('UPDATE users SET reward_points = reward_points - $2 WHERE id = $1', [userId, rewardPointsCost]);
+    await client.query(
+      `UPDATE daily_user_state
+       SET pow_usage_count = 0
+       WHERE user_id = $1 AND state_date = $2`,
+      [userId, state.stateDate]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  return {
+    ok: true,
+    rewardPointsSpent: rewardPointsCost,
+    previousDifficulty: currentDifficulty,
+    nextDifficulty: computePowDifficulty(0)
+  };
+}

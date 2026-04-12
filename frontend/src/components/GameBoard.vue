@@ -149,7 +149,7 @@
             </div>
           </div>
           <p class="action-note">PoW 状态完成后会自动隐藏。你可以在这里控制网页端的 PoW 节奏。</p>
-          <p class="action-note compact-note">积分规则：胜利 +100；逆序对每减少 2 个 +1 分，每增加 2 个 -1 分（均向上取整）。积分低于 0 时冷却变为 10 倍，但仍可用 PoW 解除。</p>
+          <p class="action-note compact-note">积分规则：胜利 +100；逆序对每减少 2 个 +1 分，每增加 2 个 -1 分（均向上取整）。积分低于 0 时冷却变为 10 倍，但仍可用 PoW 解除。重置 PoW 难度时，每高 1 级多消耗 2 积分。</p>
         </section>
 
         <PowPanel
@@ -159,8 +159,10 @@
           :monitoring="activeMonitoring"
           :remaining-text="powRemainingText"
           :mining="mining"
+          :reward-points="currentUser.rewardPoints"
           @stop="stopMiningManually"
           @retry="startMining"
+          @reset-difficulty="handleResetPowDifficulty"
         />
       </section>
 
@@ -216,6 +218,7 @@ import {
   fetchMe,
   fetchState,
   logout,
+  resetPowDifficulty,
   redeemPrize,
   submitAction,
   type AuthMeResponse,
@@ -930,6 +933,16 @@ async function handleAddPrizeCodes(prizeId: string, codes: string[]) {
     await refreshAll(true);
   } catch (error) {
     notifyError(errorMessageOf(error, '导入卡密失败'));
+  }
+}
+
+async function handleResetPowDifficulty() {
+  try {
+    const result = await resetPowDifficulty();
+    notifySuccess(`已消耗 ${result.rewardPointsSpent} 积分，PoW 难度从 ${result.previousDifficulty} 重置为 ${result.nextDifficulty}`);
+    await refreshAll(true);
+  } catch (error) {
+    notifyError(errorMessageOf(error, '重置 PoW 难度失败'));
   }
 }
 

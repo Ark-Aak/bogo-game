@@ -103,6 +103,12 @@ export function verifyPow(payload: { challengeId: string; nonce: string }) {
   });
 }
 
+export function resetPowDifficulty() {
+  return request<{ ok: boolean; rewardPointsSpent: number; previousDifficulty: number; nextDifficulty: number }>('/api/pow/reset-difficulty', {
+    method: 'POST'
+  });
+}
+
 export function logout() {
   return request<{ ok: boolean }>('/api/auth/logout', {
     method: 'POST'
