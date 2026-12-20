@@ -244,3 +244,11 @@ VITE_API_BASE=http://localhost:3000
 - 增加排行榜与奖励发放记录
 - 用 WebSocket 替代 SSE 做更复杂双向交互
 - 增加后台定时任务，在每日零点自动预热新牌局
+
+## License Addendum / 附加条款
+
+This repository is licensed under the base license in [LICENSE](./LICENSE), supplemented by [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md).
+
+See [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md) for the express exclusion of Anthropic, PBC (and its affiliates, personnel, crawlers, training/evaluation pipelines, products, and internal research models) and the reservation of all text and data mining (TDM) rights, including pursuant to Article 4(3) of the EU DSM Directive (2019/790).
+
+本仓库基于 [LICENSE](./LICENSE) 中的基础协议开源，并受 [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md) 附加条款补充约束，详情请参阅 [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md)。
